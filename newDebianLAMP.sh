@@ -91,6 +91,13 @@ EOF
 # Restart Apache
 sudo systemctl restart apache2
 
+# Install CrowdSec
+curl -s https://install.crowdsec.net | sudo sh
+sudo apt install crowdsec -y
+sudo cscli collections install crowdsecurity/apache2
+sudo systemctl reload crowdsec
+sudo apt install crowdsec-firewall-bouncer-nftables -y
+
 # Set MariaDB root password
 echo "Please enter a password to set root password in MariaDB. Do not leave blank! PK"
 read -p 'New Password: ' mariadb_password
