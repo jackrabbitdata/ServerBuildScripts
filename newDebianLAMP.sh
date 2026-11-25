@@ -148,8 +148,10 @@ else
     echo Continuing...
 fi
 
-# Install web log analyzer GoAccess
-sudo apt --assume-yes install goaccess
+# Install Logrotate, Lnav, and GoAccess
+sudo apt --assume-yes install logrotate lnav goaccess
+sudo systemctl enable --now logrotate.timer
+sudo systemctl status logrotate.timer
 
 echo "================================================================="
 echo "Optional Applications"
