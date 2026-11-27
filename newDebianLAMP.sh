@@ -88,6 +88,15 @@ ExpiresByType image/ico "access plus 30 days"
 </IfModule>
 EOF
 
+cat <<EOF | sudo tee /etc/apache2/conf-available/block-xmlrpc.conf
+
+<Files "xmlrpc.php">
+    Require all denied
+</Files>
+EOF
+
+sudo a2enconf block-xmlrpc.conf
+
 # Restart Apache
 sudo systemctl restart apache2
 
