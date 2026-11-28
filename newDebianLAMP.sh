@@ -69,7 +69,7 @@ sudo a2enmod vhost_alias
 sudo a2enmod expires
 sudo a2enmod headers
 
-cat <<EOF | sudo tee -a /etc/apache2/apache2.conf
+cat <<EOF | sudo tee /etc/apache2/conf-available/expires-by.conf
 
 <IfModule mod_expires.c>
 ExpiresActive on
@@ -95,7 +95,27 @@ cat <<EOF | sudo tee /etc/apache2/conf-available/block-xmlrpc.conf
 </Files>
 EOF
 
-sudo a2enconf block-xmlrpc.conf
+sudo a2enconf expires-by.conf block-xmlrpc.conf
+
+sudo mv /etc/apache2/sites-available/000-default.conf /etc/apache2/sites-available/000-default.old
+
+cat <<EOF | sudo tee /etc/apache2/sites-available/000-default.conf
+
+# Catch all HTTP direct IP requests
+<VirtualHost *:80>
+    ServerName default
+    DocumentRoot /var/www/html
+
+    <Directory /var/www/html>
+        Require all denied
+    </Directory>
+
+    ErrorLog ${APACHE_LOG_DIR}/000error.log
+    CustomLog ${APACHE_LOG_DIR}/000access.log combined
+</VirtualHost>
+EOF
+
+sudo apache2ctl configtest
 
 # Restart Apache
 sudo systemctl restart apache2
