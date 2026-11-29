@@ -255,7 +255,7 @@ if [ "$answer" != "${answer#[Yy]}" ] ;then
 
 	# Set a default account
 	account default : relay
-	EOF
+EOF
 
 	echo "Setting strict permissions on configuration..."
 	# SMTP credentials must be kept secure from standard system users
