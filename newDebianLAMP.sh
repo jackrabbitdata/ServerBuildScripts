@@ -290,9 +290,9 @@ echo -n "Install Vundle and .vimrc? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
     # Remove if exists and add Vundle
-    rm .vimrc
+    rm -f .vimrc
     curl -O https://raw.githubusercontent.com/jackrabbitdata/dot-files/master/.vimrc
-    rm -r ~/.vim/bundle
+    rm -rf ~/.vim/bundle
     git clone https://github.com/VundleVim/Vundle.vim.git ~/.vim/bundle/Vundle.vim
     cd
     # The following command will install the latest Vundle plugins without any user interaction with Vim.
