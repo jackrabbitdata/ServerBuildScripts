@@ -136,26 +136,18 @@ cscli collections install crowdsecurity/apache2
 systemctl reload crowdsec
 apt install crowdsec-firewall-bouncer-nftables -y
 
-# Set MariaDB root password
-echo "Please enter a password to set root password in MariaDB. Do not leave blank! PK"
-read -p 'New Password: ' mariadb_password
-sql_script="ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password by '"$mariadb_password"';"
-mariadb <<EOF
-$sql_script
-EOF
-
 # Secure MariaDB
 echo
 echo "================================================================="
 echo "If you want to secure MariaDB you will need to: "
-echo "1. Answer if you want to set up VALIDATE PASSWORD component (No)"
-echo "2. Change password for root? (No)"
+echo "1. Switch to unix_socket authentication (Yes)"
+echo "2. Change the root password? (No)"
 echo "3. Remove anonymous users? (Yes)"
 echo "4. Disallow root login remotely? (No) This is the only way to connect remote client with root"
 echo "5. Remove test database and access to it? (Yes)"
 echo "6. Reload privilege tables now? (Yes)"
 echo "================================================================="
-echo "You will need to use sudo to login. example: sudo mariadb -u root -p"
+echo "You will need to use sudo to login. example: sudo mariadb -u root"
 echo -n " Secure MariaDB? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
