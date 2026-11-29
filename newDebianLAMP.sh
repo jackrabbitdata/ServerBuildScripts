@@ -5,7 +5,7 @@
 # curl -O https://raw.githubusercontent.com/jackrabbitdata/ServerBuildScripts/master/newDebianLAMP.sh
 
 # Run chmod 744 newDebianLAMP.sh
-# Run it by typing ./newDebianLAMP.sh
+# Run it by typing sudo ./newDebianLAMP.sh
 
 # Exit immediately if a command exits with a non-zero status
 set -e
