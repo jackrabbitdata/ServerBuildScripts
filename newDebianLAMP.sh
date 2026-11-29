@@ -7,6 +7,15 @@
 # Run chmod 744 newDebianLAMP.sh
 # Run it by typing ./newDebianLAMP.sh
 
+# Exit immediately if a command exits with a non-zero status
+set -e
+
+# Ensure the script runs as root
+if [ "$EUID" -ne 0 ]; then
+  echo "Please run this script as root or via sudo."
+  exit 1
+fi
+
 # Assign the current hostname to a variable
 current_host=$(hostname)
 
@@ -19,7 +28,7 @@ if [ "$answer" != "${answer#[Yy]}" ] ;then
     # Set hostname
     echo "Please enter server name. Ex: example.com"
     read -p 'Server name: ' current_host
-    sudo hostnamectl set-hostname $current_host
+    hostnamectl set-hostname $current_host
     hostnamectl
 else
     echo Continuing...
@@ -27,18 +36,18 @@ fi
 
 # Set time zone
 # Check with timedatectl
-sudo timedatectl set-timezone America/Chicago
+timedatectl set-timezone America/Chicago
 timedatectl
 
 # Install swap file if needed
 echo -n "On instances with less than 1G of memory, a swap file will likely be needed to run composer. Add a 1GB swap file? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
-    sudo /bin/dd if=/dev/zero of=/var/swap.1 bs=1M count=1024;
-    sudo /sbin/mkswap /var/swap.1;
-    sudo chmod 600 /var/swap.1;
-    sudo /sbin/swapon /var/swap.1;
-    sudo sed -i '$a /var/swap.1 swap swap defaults 0 0' /etc/fstab
+    /bin/dd if=/dev/zero of=/var/swap.1 bs=1M count=1024;
+    /sbin/mkswap /var/swap.1;
+    chmod 600 /var/swap.1;
+    /sbin/swapon /var/swap.1;
+    sed -i '$a /var/swap.1 swap swap defaults 0 0' /etc/fstab
 else
     echo Continuing...
 fi
@@ -50,24 +59,24 @@ curl -O https://raw.githubusercontent.com/jackrabbitdata/dot-files/master/.bashr
 source ~/.bashrc
 
 #Upgrade apt
-sudo apt update
-sudo apt --assume-yes upgrade
+apt update
+apt --assume-yes upgrade
 
 # Install git
-sudo apt --assume-yes install git
+apt --assume-yes install git
 # Set git defaults
 git config --global init.defaultBranch master
 git config --global user.name "Patrick Kehn"
 git config --global user.email kehnpatrick@gmail.com
 
 # Install Web Server, MariaDB, PHP, and common PHP libraries
-sudo apt --assume-yes install apache2 mariadb-server mariadb-client php libapache2-mod-php php-mysql php-curl php-gd php-imagick php-intl php-common php-mbstring php-xml php-zip
+apt --assume-yes install apache2 mariadb-server mariadb-client php libapache2-mod-php php-mysql php-curl php-gd php-imagick php-intl php-common php-mbstring php-xml php-zip
 
 # Enable some apache modules
-sudo a2enmod rewrite
-sudo a2enmod vhost_alias
-sudo a2enmod expires
-sudo a2enmod headers
+a2enmod rewrite
+a2enmod vhost_alias
+a2enmod expires
+a2enmod headers
 
 cat <<EOF | sudo tee /etc/apache2/conf-available/expires-by.conf
 
@@ -88,18 +97,18 @@ ExpiresByType image/ico "access plus 30 days"
 </IfModule>
 EOF
 
-cat <<EOF | sudo tee /etc/apache2/conf-available/block-xmlrpc.conf
+cat <<EOF | tee /etc/apache2/conf-available/block-xmlrpc.conf
 
 <Files "xmlrpc.php">
     Require all denied
 </Files>
 EOF
 
-sudo a2enconf expires-by.conf block-xmlrpc.conf
+a2enconf expires-by.conf block-xmlrpc.conf
 
-sudo mv /etc/apache2/sites-available/000-default.conf /etc/apache2/sites-available/000-default.old
+mv /etc/apache2/sites-available/000-default.conf /etc/apache2/sites-available/000-default.old
 
-cat <<EOF | sudo tee /etc/apache2/sites-available/000-default.conf
+cat <<EOF | tee /etc/apache2/sites-available/000-default.conf
 
 # Catch all HTTP direct IP requests
 <VirtualHost *:80>
@@ -115,23 +124,23 @@ cat <<EOF | sudo tee /etc/apache2/sites-available/000-default.conf
 </VirtualHost>
 EOF
 
-sudo apache2ctl configtest
+apache2ctl configtest
 
 # Restart Apache
-sudo systemctl restart apache2
+systemctl restart apache2
 
 # Install CrowdSec
-curl -s https://install.crowdsec.net | sudo sh
-sudo apt install crowdsec -y
-sudo cscli collections install crowdsecurity/apache2
-sudo systemctl reload crowdsec
-sudo apt install crowdsec-firewall-bouncer-nftables -y
+curl -s https://install.crowdsec.net | sh
+apt install crowdsec -y
+cscli collections install crowdsecurity/apache2
+systemctl reload crowdsec
+apt install crowdsec-firewall-bouncer-nftables -y
 
 # Set MariaDB root password
 echo "Please enter a password to set root password in MariaDB. Do not leave blank! PK"
 read -p 'New Password: ' mariadb_password
 sql_script="ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password by '"$mariadb_password"';"
-sudo mariadb <<EOF
+mariadb <<EOF
 $sql_script
 EOF
 
@@ -150,7 +159,7 @@ echo "You will need to use sudo to login. example: sudo mariadb -u root -p"
 echo -n " Secure MariaDB? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
-    sudo mariadb-secure-installation
+    mariadb-secure-installation
 else
     echo Continuing...
 fi
@@ -158,8 +167,8 @@ fi
 # Change bind-address to listen on all interfaces instead of 127.0.0.1 which is localhost only.
 # If you need to restrict access to certain users from specific IP addresses, utilize create/grant user like this CREATE USER 'bobdole'@'192.168.10.221';
 # Or possibly even better, use the AWS security groups functionality.
-sudo sed -i '/bind-address/c\bind-address = 0.0.0.0' /etc/mysql/mariadb.conf.d/50-server.cnf
-sudo systemctl restart mariadb
+sed -i '/bind-address/c\bind-address = 0.0.0.0' /etc/mysql/mariadb.conf.d/50-server.cnf
+systemctl restart mariadb
 
 # Option to increase php parameters
 echo "Option to increase session timeout from 1440 seconds to 28800"
@@ -168,19 +177,19 @@ echo -n " Increase php parameters? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
     # Change the session timeout so users can stay logged in all day.
-    sudo sed -i 's/session.gc_maxlifetime = 1440/session.gc_maxlifetime = 28800/' /etc/php/8.4/apache2/php.ini
+    sed -i 's/session.gc_maxlifetime = 1440/session.gc_maxlifetime = 28800/' /etc/php/8.4/apache2/php.ini
 
     # Change the upload file size limit to larger than default
-    sudo sed -i 's/post_max_size = 8/post_max_size = 18/' /etc/php/8.4/apache2/php.ini
-    sudo sed -i 's/upload_max_filesize = 2/upload_max_filesize = 18/' /etc/php/8.4/apache2/php.ini
+    sed -i 's/post_max_size = 8/post_max_size = 18/' /etc/php/8.4/apache2/php.ini
+    sed -i 's/upload_max_filesize = 2/upload_max_filesize = 18/' /etc/php/8.4/apache2/php.ini
 else
     echo Continuing...
 fi
 
 # Install Logrotate, Lnav, and GoAccess
-sudo apt --assume-yes install logrotate lnav goaccess
-sudo systemctl enable --now logrotate.timer
-sudo systemctl status logrotate.timer
+apt --assume-yes install logrotate lnav goaccess
+systemctl enable --now logrotate.timer
+systemctl status logrotate.timer
 
 echo "================================================================="
 echo "Optional Applications"
@@ -190,7 +199,7 @@ echo -n "Install Postgres? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
     # Install Postgres database
-    sudo apt --assume-yes install postgresql postgresql-contrib postgresql-client php-pdo-pgsql
+    apt --assume-yes install postgresql postgresql-contrib postgresql-client php-pdo-pgsql
 else
     echo Continuing...
 fi
@@ -199,7 +208,7 @@ echo -n "Install Certbot? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
 # Install certbot
-sudo apt --assume-yes install certbot python3-certbot-apache
+apt --assume-yes install certbot python3-certbot-apache
 else
     echo Continuing...
 fi
@@ -211,33 +220,57 @@ echo "NOTE: This should probably be switched out to msmtp"
 echo -n " Install postfix for send only email? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
-    echo "Please enter relay host for postfix. Ex: [smtp.pobox.com]:587"
-    read -p 'Relay Host: ' postfix_relayhost
-    echo "Please enter relay host login credentials for postfix. Ex: smtp.pobox.com ACCOUNT@pobox.com:PASSWORD"
-    read -p 'Login Credentials: ' postfix_password
-    echo "Please enter email destination for test email. Ex: person@example.com"
-    read -p 'Destination email: ' send_to_email
-    sudo debconf-set-selections <<< "postfix postfix/mailname string $srv_domain"
-    sudo debconf-set-selections <<< "postfix postfix/main_mailer_type string 'Internet Site'"
-    sudo apt install --assume-yes mailutils
-    sudo postconf -e smtp_tls_security_level=encrypt
-    sudo postconf -e smtp_sasl_auth_enable=yes
-    sudo postconf -e smtp_sasl_password_maps=hash:/etc/postfix/smtp_passwd
-    sudo postconf -e smtp_sasl_security_options=noanonymous
-    sudo postconf -e smtp_sasl_tls_security_options=noanonymous
-    sudo postconf -e relayhost=$postfix_relayhost
-    postconf -n
-    if [[ ! -f /etc/postfix/smtp_passwd ]]; then
-        echo $postfix_password | sudo tee /etc/postfix/smtp_passwd
-        sudo postmap hash:/etc/postfix/smtp_passwd
-        sudo chown root:root /etc/postfix/smtp_passwd
-        sudo chmod 600 /etc/postfix/smtp_passwd
-    fi
-    sudo systemctl restart postfix
 
-    #Send test email
-    echo "The postfix email setup script for $srv_domain has ran." | mail -s "Setup script for $srv_domain postfix ran successfully" $send_to_email
-    echo "Verify email was successfully sent"
+	echo "Please enter relay host for smtp. Ex: smtp.pobox.com"
+	read -p 'Relay Host: ' smtp_host
+	echo "Please enter port Ex: 587"
+	read -p 'Port: ' smtp_port
+	echo "Please enter the FROM address. Ex: admin@jackrabbitdata.com"
+	read -p 'FROM address: ' smtp_from
+	echo "Please enter the user name."
+	read -p 'User: ' smtp_user
+	echo "Please enter the password"
+	read -p 'Password: ' smtp_pass
+	echo "Please enter a desination address for a test email"
+	read -p 'Password: ' smtp_test
+
+	apt-get install -y msmtp msmtp-mta bsd-mailx ca-certificates
+
+	echo "Configuring system-wide msmtp..."
+	cat << EOF > /etc/msmtprc
+	# Set default values for all following accounts.
+	defaults
+	auth           on
+	tls            on
+	tls_starttls   on
+	tls_trust_file /etc/ssl/certs/ca-certificates.crt
+	logfile        /var/log/msmtp.log
+
+	# Relay Account Configuration
+	account        relay
+	host           $smtp_host
+	port           $smtp_port
+	from           $smtp_from 
+	user           $smtp_user
+	password       $smpt_pass
+
+	# Set a default account
+	account default : relay
+	EOF
+
+	echo "Setting strict permissions on configuration..."
+	# SMTP credentials must be kept secure from standard system users
+	chmod 600 /etc/msmtprc
+	chown root:root /etc/msmtprc
+
+	echo "Initializing msmtp log file..."
+	touch /var/log/msmtp.log
+	chmod 640 /var/log/msmtp.log
+	# msmtp runs under the invoking user; allow standard system services to write to it
+	chown root:adm /var/log/msmtp.log
+
+	echo "Test body from Debian 13" | mail -s "Test Subject" $smtp_test
+
 else
     echo Continuing...
 fi
@@ -250,10 +283,10 @@ echo -n "Install Fuzzy Finder and Kakoune editor? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
     # Install Fuzzy Finder
-    sudo apt --assume-yes install fzf
+    apt --assume-yes install fzf
 
     # Install the Kakoune editor
-    sudo apt --assume-yes install kakoune
+    apt --assume-yes install kakoune
     mkdir -p /home/admin/.config/kak
     cd /home/admin/.config/kak/
     curl -O https://raw.githubusercontent.com/jackrabbitdata/dot-files/master/kakrc
@@ -268,7 +301,7 @@ if [ "$answer" != "${answer#[Yy]}" ] ;then
     # Remove if exists and add Vundle
     rm .vimrc
     curl -O https://raw.githubusercontent.com/jackrabbitdata/dot-files/master/.vimrc
-    sudo rm -r ~/.vim/bundle
+    rm -r ~/.vim/bundle
     git clone https://github.com/VundleVim/Vundle.vim.git ~/.vim/bundle/Vundle.vim
     cd
     # The following command will install the latest Vundle plugins without any user interaction with Vim.
@@ -283,10 +316,10 @@ echo -n "Install node and command line emmet? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
     # Install node.js
-    curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
-    sudo apt-get install -y nodejs
+    curl -fsSL https://deb.nodesource.com/setup_lts.x | -E bash -
+    apt-get install -y nodejs
     # Install command line emmet
-    sudo npm i -g emmet-cli
+    npm i -g emmet-cli
 else
     echo Continuing...
 fi
@@ -297,7 +330,7 @@ echo 'Ex: Wordpress installations'
 echo -n "Install Subversion? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
-    sudo apt --assume-yes install subversion
+    apt --assume-yes install subversion
 else
     echo Continuing...
 fi
@@ -306,7 +339,7 @@ echo 'Install Ledger-cli if wanted'
 echo -n "Install Ledger-cli? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
-    sudo apt --assume-yes install ledger
+    apt --assume-yes install ledger
 else
     echo Continuing...
 fi
@@ -317,11 +350,11 @@ read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
     # Install Composer https://getcomposer.org/doc/faqs/how-to-install-composer-programmatically.md
     # It needs unzip
-    sudo apt --assume-yes install unzip
+    apt --assume-yes install unzip
     php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
     php composer-setup.php --quiet
     rm composer-setup.php
-    sudo mv composer.phar /usr/local/bin/composer
+    mv composer.phar /usr/local/bin/composer
 else
     echo Continuing...
 fi
@@ -331,13 +364,13 @@ echo -n "Install Docker? (y/n)? "
 read answer
 if [ "$answer" != "${answer#[Yy]}" ] ;then
     # Add Docker's official GPG key:
-    sudo apt install ca-certificates curl
-    sudo install -m 0755 -d /etc/apt/keyrings
-    sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
-    sudo chmod a+r /etc/apt/keyrings/docker.asc
+    apt install ca-certificates curl
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
 
     # Add the repository to Apt sources:
-    sudo tee /etc/apt/sources.list.d/docker.sources <<- EOF
+    tee /etc/apt/sources.list.d/docker.sources <<- EOF
 	Types: deb
 	URIs: https://download.docker.com/linux/debian
 	Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
@@ -346,8 +379,8 @@ if [ "$answer" != "${answer#[Yy]}" ] ;then
 	Signed-By: /etc/apt/keyrings/docker.asc
 	EOF
 
-    sudo apt update
-    sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    apt update
+    apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 else
     echo Continuing...
 fi
